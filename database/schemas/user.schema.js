@@ -26,7 +26,7 @@ const userSchema = {
         minLength: 60,
       },
       role: {
-        enum: ['student', 'teacher', 'admin'],
+        enum: ['student', 'teacher', 'admin', 'lecturer'],
         description: 'User role within the system',
       },
       studentId: {

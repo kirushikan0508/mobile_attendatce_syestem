@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const Student = require('../models/Student');
 const Lecturer = require('../models/Lecturer');
+const User = require('../models/User');
 const logger = require('../utils/logger');
 
 // ── Helper: generate role-based JWT ─────────────────────
@@ -28,8 +29,8 @@ exports.registerStudent = async (req, res) => {
       });
     }
 
-    // Check for existing student
-    const existingEmail = await Student.findOne({ email });
+    // Check for existing user (unified collection)
+    const existingEmail = await User.findOne({ email });
     if (existingEmail) {
       return res.status(400).json({
         success: false,
@@ -37,7 +38,7 @@ exports.registerStudent = async (req, res) => {
       });
     }
 
-    const existingId = await Student.findOne({ student_id });
+    const existingId = await User.findOne({ studentId: student_id });
     if (existingId) {
       return res.status(400).json({
         success: false,
@@ -45,19 +46,20 @@ exports.registerStudent = async (req, res) => {
       });
     }
 
-    // Create student (password is hashed by the pre-save hook)
-    const student = await Student.create({
-      student_id,
+    // Create student as a unified User
+    const student = await User.create({
+      studentId: student_id, // Map the field name to 'studentId' as per User schema
       name,
       email,
       password,
-      course,
+      role: 'student',
+      department: course || 'N/A', // Mapping course to department for metadata
     });
 
     // Generate token with role
     const token = generateToken(student._id, 'student');
 
-    logger.info(`Student registered: ${student.email} (${student.student_id})`);
+    logger.info(`[Auth] Student registered: ${student.email} | DB_ID: ${student._id} | STU_ID: ${student.studentId}`);
 
     res.status(201).json({
       success: true,
@@ -65,10 +67,10 @@ exports.registerStudent = async (req, res) => {
       role: 'student',
       user: {
         id: student._id,
-        student_id: student.student_id,
+        student_id: student.studentId, // Use the schema-correct camelCase property
         name: student.name,
         email: student.email,
-        course: student.course,
+        course: student.department, // Map back to course as expected by frontend
       },
     });
   } catch (error) {
@@ -95,8 +97,8 @@ exports.registerLecturer = async (req, res) => {
       });
     }
 
-    // Check for existing lecturer
-    const existingEmail = await Lecturer.findOne({ email });
+    // Check for existing user (unified collection)
+    const existingEmail = await User.findOne({ email });
     if (existingEmail) {
       return res.status(400).json({
         success: false,
@@ -104,26 +106,19 @@ exports.registerLecturer = async (req, res) => {
       });
     }
 
-    const existingId = await Lecturer.findOne({ lecturer_id });
-    if (existingId) {
-      return res.status(400).json({
-        success: false,
-        error: 'Lecturer ID already exists',
-      });
-    }
-
-    // Create lecturer (password is hashed by the pre-save hook)
-    const lecturer = await Lecturer.create({
-      lecturer_id,
+    // Create lecturer as a unified User
+    const lecturer = await User.create({
       name,
       email,
       password,
+      role: 'lecturer', // Restoring 'lecturer' to match existing routes/frontend
+      department: 'Faculty',
     });
 
     // Generate token with role
     const token = generateToken(lecturer._id, 'lecturer');
 
-    logger.info(`Lecturer registered: ${lecturer.email} (${lecturer.lecturer_id})`);
+    logger.info(`Lecturer registered: ${lecturer.email}`);
 
     res.status(201).json({
       success: true,
@@ -159,8 +154,8 @@ exports.loginStudent = async (req, res) => {
       });
     }
 
-    // Find student and include password field
-    const student = await Student.findOne({ email }).select('+password');
+    // Find user and include password field
+    const student = await User.findOne({ email, role: 'student' }).select('+password');
     if (!student) {
       return res.status(401).json({
         success: false,
@@ -217,8 +212,11 @@ exports.loginLecturer = async (req, res) => {
       });
     }
 
-    // Find lecturer and include password field
-    const lecturer = await Lecturer.findOne({ email }).select('+password');
+    // Find user (accepting either 'lecturer' or 'teacher' as valid synonyms)
+    const lecturer = await User.findOne({ 
+      email, 
+      role: { $in: ['lecturer', 'teacher'] } 
+    }).select('+password');
     if (!lecturer) {
       return res.status(401).json({
         success: false,
@@ -259,3 +257,52 @@ exports.loginLecturer = async (req, res) => {
     });
   }
 };
+
+// ─────────────────────────────────────────────────────────
+// 4. PUT /api/auth/profile
+//    Update user profile data
+// ─────────────────────────────────────────────────────────
+exports.updateProfile = async (req, res) => {
+  try {
+    const { name, department } = req.body;
+    const userId = req.user.id;
+
+    const user = await User.findById(userId);
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        error: 'User not found',
+      });
+    }
+
+    if (name) user.name = name;
+    if (department) user.department = department;
+
+    await user.save();
+
+    const updatedUser = {
+      id: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      student_id: user.studentId,
+      course: user.department,
+    };
+
+    logger.info(`Profile updated for user: ${user.email}`);
+
+    res.status(200).json({
+      success: true,
+      message: 'Profile updated successfully',
+      user: updatedUser,
+    });
+  } catch (error) {
+    logger.error(`Update profile error: ${error.message}`);
+    res.status(500).json({
+      success: false,
+      error: 'Server error while updating profile',
+    });
+  }
+};
+

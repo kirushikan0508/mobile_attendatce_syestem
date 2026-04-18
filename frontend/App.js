@@ -23,6 +23,10 @@ import LecturerHomeScreen from './screens/teacher/LecturerHomeScreen';
 import GenerateQRScreen from './screens/teacher/GenerateQRScreen';
 import AttendanceListScreen from './screens/teacher/AttendanceListScreen';
 import ReportScreen from './screens/teacher/ReportScreen';
+import ProfileScreen from './screens/student/ProfileScreen';
+import SettingsScreen from './screens/student/SettingsScreen';
+import VerifiedSuccessScreen from './screens/student/VerifiedSuccessScreen';
+import EditProfileScreen from './screens/student/EditProfileScreen';
 
 import { COLORS, FONTS } from './constants/theme';
 
@@ -60,6 +64,12 @@ function StudentTabNavigator() {
         name="History" 
         component={StudentHistoryScreen} 
         options={{ tabBarIcon: () => <Text style={{fontSize: 20}}>🕒</Text> }} 
+      />
+
+      <Tab.Screen 
+        name="Profile" 
+        component={ProfileScreen} 
+        options={{ tabBarIcon: ({focused}) => <Text style={{fontSize: 20, opacity: focused ? 1 : 0.5}}>👤</Text> }} 
       />
     </Tab.Navigator>
   );
@@ -121,6 +131,9 @@ function Navigation() {
               component={AttendanceConfirmScreen} 
               options={{ presentation: 'transparentModal' }}
             />
+            <Stack.Screen name="SettingsScreen" component={SettingsScreen} />
+            <Stack.Screen name="VerifiedSuccess" component={VerifiedSuccessScreen} options={{ headerShown: false }} />
+            <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: 'Edit Profile' }} />
           </>
         ) : (
           // Authenticated Lecturer

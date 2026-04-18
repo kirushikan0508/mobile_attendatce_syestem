@@ -10,7 +10,7 @@ const attendanceSchema = new mongoose.Schema(
     },
     student_id: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'Student',
+      ref: 'User',
       required: [true, 'Student ID is required'],
     },
     session_id: {

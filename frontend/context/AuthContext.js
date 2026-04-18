@@ -100,6 +100,25 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const updateUserProfile = async (updateData) => {
+    try {
+      const response = await api.put('/auth/profile', updateData);
+      const { user: updatedUser } = response.data;
+      
+      // Update local state and storage while preserving the role
+      const richUser = { ...updatedUser, role: user.role };
+      setUser(richUser);
+      await AsyncStorage.setItem('auth_user', JSON.stringify(richUser));
+
+      return { success: true };
+    } catch (error) {
+      return { 
+        success: false, 
+        error: error.response?.data?.error || 'Failed to update profile' 
+      };
+    }
+  };
+
   const logout = async () => {
     try {
       await AsyncStorage.removeItem('auth_token');
@@ -112,7 +131,16 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, logout, registerStudent, registerLecturer }}>
+    <AuthContext.Provider value={{ 
+      user, 
+      token, 
+      loading, 
+      login, 
+      logout, 
+      registerStudent, 
+      registerLecturer,
+      updateUserProfile 
+    }}>
       {children}
     </AuthContext.Provider>
   );

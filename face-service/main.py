@@ -36,6 +36,15 @@ def health_check():
     return {"status": "ok", "service": "face-recognition"}
 
 
+# ── Debug: List all registered faces ─────────────────────
+@app.get("/debug/faces")
+def debug_faces():
+    """List all student_ids that have registered face encodings."""
+    from config import face_data_collection
+    faces = list(face_data_collection.find({}, {"_id": 0, "student_id": 1, "face_id": 1}))
+    return {"count": len(faces), "faces": faces}
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

@@ -75,11 +75,14 @@ exports.markAttendance = async (req, res) => {
 
     // ── 3. Call Face Verification Identity ───────────────
     const faceServiceUrl = process.env.FACE_SERVICE_URL || 'http://localhost:8000';
+    
+    logger.info(`[Attendance] Attempting face verification for Student_ID: ${req.user.id} at URL: ${faceServiceUrl}/verify-face`);
+
     let faceResponse;
     try {
       faceResponse = await axios.post(`${faceServiceUrl}/verify-face`, {
         // We pass the unique Mongo id, as this is used effectively as the student identifier
-        student_id: req.user.id,
+        student_id: req.user.id.toString(),
         image: face_image,
       });
     } catch (err) {
@@ -146,6 +149,33 @@ exports.markAttendance = async (req, res) => {
 };
 
 // ─────────────────────────────────────────────────────────
+// GET /api/attendance/my-history
+// Student fetches own attendance using JWT identity
+// ─────────────────────────────────────────────────────────
+exports.getMyAttendanceHistory = async (req, res) => {
+  try {
+    const studentMongoId = req.user.id;
+
+    const records = await Attendance.find({ student_id: studentMongoId })
+      .populate({
+        path: 'session_id',
+        select: 'session_id date_time course_id is_active lecturer_id',
+        populate: { path: 'lecturer_id', select: 'name' }
+      })
+      .sort({ date: -1 });
+
+    res.status(200).json({
+      success: true,
+      count: records.length,
+      records,
+    });
+  } catch (error) {
+    logger.error(`Get my attendance history error: ${error.message}`);
+    res.status(500).json({ success: false, error: 'Server error fetching attendance history' });
+  }
+};
+
+// ─────────────────────────────────────────────────────────
 // 1. GET /api/attendance/session/:session_id
 // Get all student attendance for a given session
 // ─────────────────────────────────────────────────────────
@@ -189,7 +219,11 @@ exports.getStudentAttendance = async (req, res) => {
     }
 
     const records = await Attendance.find({ student_id: student._id })
-      .populate('session_id', 'session_id date_time course_id is_active')
+      .populate({
+        path: 'session_id',
+        select: 'session_id date_time course_id is_active lecturer_id',
+        populate: { path: 'lecturer_id', select: 'name' }
+      })
       .sort({ date: -1 });
 
     res.status(200).json({

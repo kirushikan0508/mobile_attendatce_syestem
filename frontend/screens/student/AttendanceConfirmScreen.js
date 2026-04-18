@@ -48,7 +48,11 @@ export default function AttendanceConfirmScreen({ route, navigation }) {
 
       if (response.data.success) {
         showToast('Attendance logged successfully!', 'success');
-        navigation.replace('MainTabs'); // Returns user strictly to the root tab controller
+        navigation.replace('VerifiedSuccess', {
+          attendance: response.data.attendance,
+          course_name: course_id, // Map the course_id to name (or actual name if available)
+          location_name: 'Lecture Hall 04 - Faculty of Geomatics' // Default as per design
+        });
       } else {
         throw new Error('Verification failed unexpectedly');
       }

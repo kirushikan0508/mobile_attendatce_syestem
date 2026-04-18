@@ -1,12 +1,13 @@
 import React, { useState, useRef } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
-  StyleSheet, ScrollView, ActivityIndicator
+  StyleSheet, ScrollView, ActivityIndicator, Alert
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import api from '../services/api';
+import api, { LOCAL_IP } from '../services/api';
+import axios from 'axios';
 import { COLORS, FONTS, SPACING, RADIUS, SHADOWS } from '../constants/theme';
 
 export default function RegisterScreen({ navigation }) {
@@ -60,22 +61,40 @@ export default function RegisterScreen({ navigation }) {
     try {
       const result = await registerStudent(formData);
       
+      // CRITICAL: Check if account creation succeeded before attempting face registration
       if (!result.success) {
         setLoading(false);
         setStep(1);
-        return showToast(result.error, 'error');
+        return showToast(result.error || 'Registration failed', 'error');
       }
 
-      await api.post('http://172.20.10.4:8000/register-face', {
-        student_id: result.user?.id || formData.student_id,
+      const studentId = result.user?.id;
+      if (!studentId) {
+        setLoading(false);
+        setStep(1);
+        return showToast('Account created but no ID returned. Please contact support.', 'error');
+      }
+
+      console.log(`[FaceReg] Sending face to: http://${LOCAL_IP}:8000/register-face for Student_ID: ${studentId}`);
+
+      const faceResult = await axios.post(`http://${LOCAL_IP}:8000/register-face`, {
+        student_id: studentId,
         image: imgBase64
-      }, { baseURL: '' });
+      });
+
+      console.log(`[FaceReg] Face service response:`, faceResult.data);
 
       showToast('Registration complete!', 'success');
+      // Navigation is handled automatically by AuthContext — user is already logged in
     } catch (error) {
       setLoading(false);
-      const errorMsg = error.response?.data?.detail || 'Account created but face scan failed.';
-      showToast(errorMsg, 'error');
+      const errorMsg = error.response?.data?.detail || error.message || 'Face scan failed.';
+      
+      Alert.alert(
+        'Partial Registration',
+        `Your account was created, but biometric registration failed: ${errorMsg}\n\nPlease try logging in and updating your profile, or re-register.`,
+        [{ text: 'Acknowledged' }] // User is already logged in via AuthContext
+      );
     }
   };
 

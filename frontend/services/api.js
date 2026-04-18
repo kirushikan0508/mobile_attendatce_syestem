@@ -2,7 +2,7 @@ import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
-const LOCAL_IP = '172.20.10.4'; // Make sure this is standard if debugging locally outside expo go
+export const LOCAL_IP = '172.20.10.4'; // Make sure this is standard if debugging locally outside expo go
 // Use 10.0.2.2 for Android Emulator, localhost for iOS simulator
 const API_URL = Platform.OS === 'android' ? 'http://10.0.2.2:5000/api' : `http://${LOCAL_IP}:5000/api`;
 

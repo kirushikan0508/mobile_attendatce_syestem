@@ -37,7 +37,9 @@ def register_face_endpoint(body: RegisterFaceRequest):
     Returns:
         success (bool), message (str), face_id (str)
     """
+    print(f"[FaceService] /register-face called with student_id='{body.student_id}', image_length={len(body.image) if body.image else 0}")
     result = register_face(body.student_id, body.image)
+    print(f"[FaceService] /register-face result: success={result.get('success')}, message={result.get('message')}")
 
     if not result["success"]:
         raise HTTPException(status_code=400, detail=result["message"])
@@ -56,6 +58,8 @@ def verify_face_endpoint(body: VerifyFaceRequest):
     Returns:
         match (bool), confidence (float), message (str)
     """
+    print(f"[FaceService] /verify-face called with student_id='{body.student_id}'")
     result = verify_face(body.student_id, body.image)
+    print(f"[FaceService] /verify-face result: match={result.get('match')}, confidence={result.get('confidence')}, message={result.get('message')}")
 
     return result
